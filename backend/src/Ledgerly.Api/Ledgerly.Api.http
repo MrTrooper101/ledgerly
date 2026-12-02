@@ -1,0 +1,5 @@
+@Ledgerly.Api_HostAddress = http://localhost:5212
+
+GET {{Ledgerly.Api_HostAddress}}/api/v1/health
+
+###
