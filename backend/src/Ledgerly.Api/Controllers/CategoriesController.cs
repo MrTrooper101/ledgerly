@@ -1,55 +1,96 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using Ledgerly.Api.Data;
+using Ledgerly.Api.DTOs;
+using Ledgerly.Api.Services;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Ledgerly.Api.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/v1/categories")]
-public sealed class CategoriesController(AppDbContext dbContext) : ControllerBase
+public sealed class CategoriesController(
+    ICurrentUserService currentUser,
+    CategoryService categoryService,
+    IValidator<CategoryWriteRequest> requestValidator) : ControllerBase
 {
-    [HttpDelete("{categoryId:guid}")]
-    public async Task<IActionResult> Delete(Guid categoryId, CancellationToken cancellationToken)
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<CategoryResponse>>> GetAll(
+        CancellationToken cancellationToken)
     {
-        var subject = User.FindFirstValue(JwtRegisteredClaimNames.Sub)
-            ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(subject, out var userId))
+        if (!currentUser.TryGetUserId(out var userId))
         {
             return Unauthorized();
         }
 
-        var category = await dbContext.Categories.SingleOrDefaultAsync(
-            candidate => candidate.Id == categoryId && candidate.UserId == userId,
-            cancellationToken);
-        if (category is null)
+        return Ok(await categoryService.GetAllAsync(userId, cancellationToken));
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<CategoryResponse>> Create(
+        CategoryWriteRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validation = await requestValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
         {
-            return NotFound();
+            return ValidationError(validation);
         }
 
-        if (await dbContext.Expenses.AnyAsync(expense => expense.CategoryId == categoryId, cancellationToken))
+        if (!currentUser.TryGetUserId(out var userId))
         {
-            return CategoryInUse();
+            return Unauthorized();
         }
 
-        dbContext.Categories.Remove(category);
-        try
+        var category = await categoryService.CreateAsync(userId, request, cancellationToken);
+        return CreatedAtAction(nameof(GetAll), category);
+    }
+
+    [HttpPut("{categoryId:guid}")]
+    public async Task<ActionResult<CategoryResponse>> Update(
+        Guid categoryId,
+        CategoryWriteRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validation = await requestValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
         {
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (
-            exception.InnerException is Npgsql.PostgresException
-            {
-                SqlState: Npgsql.PostgresErrorCodes.ForeignKeyViolation
-            })
-        {
-            return CategoryInUse();
+            return ValidationError(validation);
         }
 
-        return NoContent();
+        if (!currentUser.TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var category = await categoryService.UpdateAsync(userId, categoryId, request, cancellationToken);
+        return category is null ? NotFound() : Ok(category);
+    }
+
+    [HttpDelete("{categoryId:guid}")]
+    public async Task<IActionResult> Delete(Guid categoryId, CancellationToken cancellationToken)
+    {
+        if (!currentUser.TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await categoryService.DeleteAsync(userId, categoryId, cancellationToken);
+        return result switch
+        {
+            CategoryDeleteResult.Deleted => NoContent(),
+            CategoryDeleteResult.NotFound => NotFound(),
+            CategoryDeleteResult.InUse => CategoryInUse(),
+            _ => throw new InvalidOperationException($"Unexpected category delete result: {result}.")
+        };
+    }
+
+    private BadRequestObjectResult ValidationError(FluentValidation.Results.ValidationResult validation)
+    {
+        var errors = validation.Errors
+            .GroupBy(error => error.PropertyName)
+            .ToDictionary(group => group.Key, group => group.Select(error => error.ErrorMessage).ToArray());
+        return BadRequest(new ValidationProblemDetails(errors));
     }
 
     private ConflictObjectResult CategoryInUse() =>
