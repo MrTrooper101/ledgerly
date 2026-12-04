@@ -15,7 +15,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             entity.HasKey(user => user.Id);
             entity.Property(user => user.Email).HasMaxLength(320).IsRequired();
-            entity.HasIndex(user => user.Email).IsUnique();
+            entity.Property(user => user.DisplayName).HasMaxLength(100).IsRequired();
+            entity.HasIndex(user => user.Email).IsUnique().HasDatabaseName("IX_Users_Email");
         });
 
         modelBuilder.Entity<Category>(entity =>
@@ -41,6 +42,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany(category => category.Expenses)
                 .HasForeignKey(expense => expense.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(expense => new { expense.UserId, expense.ExpenseDate });
         });
     }
 }

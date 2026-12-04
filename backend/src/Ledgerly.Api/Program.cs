@@ -1,16 +1,22 @@
 using System.Text;
 using FluentValidation;
 using Ledgerly.Api.Data;
+using Ledgerly.Api.Models;
+using Ledgerly.Api.Swagger;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration["LEDGERLY_DB_CONNECTION"];
+var databaseUrl = builder.Configuration["DATABASE_URL"];
+var connectionString = databaseUrl is null ? null : ToNpgsqlConnectionString(databaseUrl);
 if (string.IsNullOrWhiteSpace(connectionString))
 {
-    throw new InvalidOperationException("Set the LEDGERLY_DB_CONNECTION environment variable.");
+    throw new InvalidOperationException("Set the DATABASE_URL environment variable.");
 }
 
 var jwtSigningKey = builder.Configuration["JWT_SIGNING_KEY"];
@@ -20,9 +26,21 @@ if (string.IsNullOrWhiteSpace(jwtSigningKey) || Encoding.UTF8.GetByteCount(jwtSi
 }
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT"
+    });
+    options.OperationFilter<BearerAuthorizationOperationFilter>();
+});
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -52,3 +70,32 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+static string ToNpgsqlConnectionString(string databaseUrl)
+{
+    if (!Uri.TryCreate(databaseUrl, UriKind.Absolute, out var uri)
+        || (uri.Scheme != "postgres" && uri.Scheme != "postgresql"))
+    {
+        return databaseUrl;
+    }
+
+    var credentials = uri.UserInfo.Split(':', 2);
+    var builder = new NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.IsDefaultPort ? 5432 : uri.Port,
+        Username = Uri.UnescapeDataString(credentials[0]),
+        Password = credentials.Length > 1 ? Uri.UnescapeDataString(credentials[1]) : string.Empty,
+        Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'))
+    };
+
+    foreach (var parameter in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+    {
+        var parts = parameter.Split('=', 2);
+        var name = Uri.UnescapeDataString(parts[0].Replace('+', ' '));
+        var value = parts.Length > 1 ? Uri.UnescapeDataString(parts[1].Replace('+', ' ')) : string.Empty;
+        builder[name] = value;
+    }
+
+    return builder.ConnectionString;
+}

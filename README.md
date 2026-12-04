@@ -1,6 +1,6 @@
 # Ledgerly
 
-Ledgerly is scaffolded as an ASP.NET Core Web API and a React/Vite frontend. The API targets .NET 10 (LTS); PostgreSQL is configured through environment variables. No database migrations or expense-tracking features are included yet.
+Ledgerly is scaffolded as an ASP.NET Core Web API and a React/Vite frontend. The API targets .NET 10 (LTS); PostgreSQL is configured through environment variables. The initial EF Core migration defines Users, Categories, and Expenses, and the API includes registration, login, and authenticated user endpoints.
 
 ## Prerequisites
 
@@ -15,14 +15,17 @@ From the repository root, set the connection string and a private JWT signing ke
 PowerShell:
 
 ```powershell
-$env:LEDGERLY_DB_CONNECTION = "Host=localhost;Database=ledgerly;Username=postgres;Password=<your-password>"
+$env:DATABASE_URL = "postgresql://<username>:<password>@<host>/<database>?sslmode=require"
 $env:JWT_SIGNING_KEY = "<your-private-random-key-at-least-32-bytes>"
+dotnet ef database update --project backend/src/Ledgerly.Api
 dotnet run --project backend/src/Ledgerly.Api --urls http://localhost:5000
 ```
 
 The health endpoint is available at `http://localhost:5000/api/v1/health` and returns `ok`. Swagger is available at `/swagger` in Development.
 
-To build or run the API in Docker for Render, configure `LEDGERLY_DB_CONNECTION` and `JWT_SIGNING_KEY` in the service's environment. Set the Docker build context to `backend` and the Dockerfile path to `backend/Dockerfile`.
+Authentication is available at `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, and `GET /api/v1/auth/me`. Use the login token with Swagger's **Authorize** button for authenticated requests. Categories with assigned expenses cannot be deleted; the API returns `409 Conflict`.
+
+To build or run the API in Docker for Render, configure `DATABASE_URL` and `JWT_SIGNING_KEY` in the service's environment. Set the Docker build context to `backend` and the Dockerfile path to `backend/Dockerfile`.
 
 ## Run the frontend
 
