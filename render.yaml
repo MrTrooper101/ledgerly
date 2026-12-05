@@ -3,9 +3,11 @@ services:
     name: ledgerly-api
     runtime: docker
     region: singapore
-    rootDir: backend
-    dockerfilePath: Dockerfile
-    dockerContext: .
+    dockerfilePath: backend/Dockerfile
+    dockerContext: backend
+    buildFilter:
+      paths:
+        - backend/**
     healthCheckPath: /api/v1/health
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
