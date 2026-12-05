@@ -5,7 +5,7 @@ This repository deploys the API as a Docker web service and the frontend as a Re
 ## Render settings
 
 1. Connect the repository to Render and create a Blueprint from the root `render.yaml`.
-2. The API service uses the Docker runtime, `backend/Dockerfile`, Docker build context `backend`, Singapore region, and `/api/v1/health` as its health-check path. Do not set `PORT` manually; Render provides it. The API listens on `0.0.0.0` and defaults to port `8080` outside Render.
+2. The API service uses the Docker runtime, root directory `backend`, Dockerfile path `Dockerfile`, Docker build context `.`, Singapore region, and `/api/v1/health` as its health-check path. These Docker paths are relative to the root directory. Do not set `PORT` manually; Render provides it. The API listens on `0.0.0.0` and defaults to port `8080` outside Render.
 3. The frontend is a static site with root directory `frontend`, build command `npm ci && npm run build`, and publish directory `dist`. The `public/_redirects` file supports React Router direct navigation and refreshes.
 4. After Render assigns the service URLs, set the environment values in the service's **Environment** page. Do not commit production values.
 5. Redeploy the frontend after changing `VITE_API_URL`, because Vite embeds it at build time.
