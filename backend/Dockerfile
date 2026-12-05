@@ -2,7 +2,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY ["src/Ledgerly.Api/Ledgerly.Api.csproj", "src/Ledgerly.Api/"]
 RUN dotnet restore "src/Ledgerly.Api/Ledgerly.Api.csproj"
-COPY src/ src/
+COPY ["src/Ledgerly.Api/", "src/Ledgerly.Api/"]
 WORKDIR /src/src/Ledgerly.Api
 RUN dotnet publish "Ledgerly.Api.csproj" --configuration Release --output /app/publish --no-restore
 
