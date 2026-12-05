@@ -163,6 +163,14 @@ button:disabled {
   text-align: center;
 }
 
+.server-wakeup {
+  margin: 0;
+  padding: 10px 16px;
+  background: #fffbeb;
+  color: #92400e;
+  text-align: center;
+}
+
 @media (max-width: 480px) {
   .auth-card {
     padding: 24px;

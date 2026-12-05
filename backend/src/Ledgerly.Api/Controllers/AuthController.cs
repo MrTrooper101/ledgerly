@@ -22,8 +22,8 @@ public sealed class AuthController(
     IValidator<LoginRequest> loginValidator,
     IConfiguration configuration) : ControllerBase
 {
-    private readonly string _jwtSigningKey = configuration["JWT_SIGNING_KEY"]
-        ?? throw new InvalidOperationException("Set JWT_SIGNING_KEY to a secret of at least 32 bytes.");
+    private readonly string _jwtSecret = configuration["JWT_SECRET"]
+        ?? throw new InvalidOperationException("Set the required JWT_SECRET environment variable.");
 
     [HttpPost("register")]
     public async Task<ActionResult<UserResponse>> Register(
@@ -130,7 +130,7 @@ public sealed class AuthController(
             ],
             expires: expiresAt,
             signingCredentials: new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSigningKey)),
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSecret)),
                 SecurityAlgorithms.HmacSha256));
 
         return Ok(new LoginResponse(

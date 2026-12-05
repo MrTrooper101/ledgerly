@@ -6,6 +6,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ServerWakeupNotice } from './components/ServerWakeupNotice';
 
 const queryClient = new QueryClient();
 
@@ -22,6 +23,7 @@ function HomeRedirect() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <ServerWakeupNotice />
       <AuthProvider>
         <BrowserRouter>
           <Routes>

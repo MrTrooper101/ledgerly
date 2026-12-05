@@ -2,6 +2,7 @@ services:
   - type: web
     name: ledgerly-api
     runtime: docker
+    region: singapore
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /api/v1/health
@@ -10,10 +11,12 @@ services:
         value: Production
       - key: DATABASE_URL
         sync: false
-      - key: JWT_SIGNING_KEY
+      - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_URL
         sync: false
+      - key: ENABLE_SWAGGER
+        value: "false"
 
   - type: web
     name: ledgerly-frontend
